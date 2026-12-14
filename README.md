@@ -10,7 +10,7 @@
 ![JDBC](https://img.shields.io/badge/JDBC-Connector%2FJ%209.1-00758F?style=for-the-badge)
 ![HTML5](https://img.shields.io/badge/Laporan-HTML%20%2B%20CSS-E34F26?style=for-the-badge&logo=html5&logoColor=white)
 
-Tugas Mata Kuliah **Pemrograman II**: Pertemuan 11 s.d. 15
+Tugas Mata Kuliah **Pemrograman II**: Pertemuan 11 s.d. 15 dan UAS · **Kelompok 1**
 
 [Fitur](#-fitur) •
 [Screenshot](#-screenshot) •
@@ -30,6 +30,9 @@ Tugas Mata Kuliah **Pemrograman II**: Pertemuan 11 s.d. 15
 
 | | Fitur | Keterangan |
 |---|---|---|
+| 🔐 | **Login + password ter-hash** | Username & password, disimpan sebagai hash PBKDF2-HMAC-SHA256 + salt. Maksimal 3 kali salah, tombol Logout |
+| 🧱 | **Arsitektur berlapis** | Package `koneksi`, `model`, `dao`, `view`, `util`, `laporan`. Form tidak berisi SQL, semua lewat DAO |
+| 🔎 | **Pencarian data** | Kolom *Cari* di setiap tab (query `LIKE ?` lewat PreparedStatement) |
 | 🔌 | **Koneksi JDBC** | Satu class `Koneksi` untuk seluruh aplikasi, jadi pengaturan database cukup di satu tempat |
 | 📝 | **CRUD 7 tabel** | Kategori, Supplier, Barang, Pengguna, Barang Masuk, Barang Keluar, Riwayat Harga |
 | 👤 | **Pengguna & petugas** | Pilih akun saat aplikasi dibuka, setiap transaksi otomatis mencatat petugasnya. Tab Pengguna khusus admin |
@@ -123,7 +126,7 @@ mysql -u root < database/db_inventaris_toko.sql
 ### Langkah 4: Sesuaikan koneksi (jika perlu)
 
 Default-nya `root` tanpa password (bawaan Laragon/XAMPP). Jika MySQL kamu memakai password, ubah di
-[`src/inventaris/Koneksi.java`](src/inventaris/Koneksi.java):
+[`src/inventaris/koneksi/Koneksi.java`](src/inventaris/koneksi/Koneksi.java):
 
 ```java
 private static final String USER = "root";
@@ -134,7 +137,15 @@ private static final String PASSWORD = "";   // isi password MySQL di sini
 
 **Windows:** klik dua kali **`run.bat`**
 
-Saat aplikasi terbuka, pilih akun yang dipakai (data contoh: **Administrator** sebagai admin, **Rina Wulandari** / **Budi Santoso** sebagai petugas). Tab *Pengguna* hanya muncul untuk admin.
+Saat aplikasi terbuka, login dengan salah satu akun contoh. Tab *Pengguna* hanya muncul untuk admin.
+
+| Username | Password | Role |
+|---|---|---|
+| `admin` | `admin123` | admin |
+| `rina` | `rina123` | petugas |
+| `budi` | `budi123` | petugas |
+
+> Sudah punya database versi lama (sebelum UAS) dan tidak mau impor ulang? Jalankan `database/migrasi_uas_login.sql` untuk menambah kolom password.
 
 **Linux / macOS:**
 
@@ -146,11 +157,11 @@ sh run.sh
 <summary><b>Manual (tanpa script)</b></summary>
 
 ```bash
-javac -encoding UTF-8 -d build -cp "lib/*" src/inventaris/*.java src/inventaris/laporan/*.java
+javac -encoding UTF-8 -d build/classes -cp "lib/*" src/inventaris/*.java src/inventaris/*/*.java
 ```
 
 ```bash
-java -cp "build;lib/*" inventaris.MenuUtama
+java -cp "build/classes;lib/*" inventaris.Main
 ```
 
 Di Linux/macOS ganti `;` menjadi `:` pada classpath.
@@ -160,8 +171,8 @@ Di Linux/macOS ganti `;` menjadi `:` pada classpath.
 <details>
 <summary><b>Membuka di NetBeans / IntelliJ</b></summary>
 
-- **NetBeans:** *File → New Project → Java with Ant → Java Project with Existing Sources*, pilih folder `src`.
-  Lalu klik kanan **Libraries → Add JAR/Folder** dan pilih `lib/mysql-connector-j-9.1.0.jar`. Main class: `inventaris.MenuUtama`.
+- **NetBeans:** *File → Open Project*, pilih folder `InventarisToko` (sudah berisi `nbproject/`). Library `lib/mysql-connector-j-9.1.0.jar` dan main class `inventaris.Main` sudah diatur, tinggal tekan **Run (F6)**.
+  Jika NetBeans menanyakan `build-impl.xml`, pilih **Regenerate**.
 - **IntelliJ IDEA:** *File → Open* folder proyek, tandai `src` sebagai *Sources Root*,
   lalu *Project Structure → Libraries → +* dan pilih file `.jar` di folder `lib`.
 
@@ -171,7 +182,7 @@ Di Linux/macOS ganti `;` menjadi `:` pada classpath.
 
 ## 📖 Cara Pakai
 
-Aplikasi memiliki 7 tab (6 untuk petugas):
+Aplikasi dibuka dengan **form login**, lalu menampilkan 7 tab (6 untuk petugas). Setiap tab CRUD punya kolom **Cari** di atas tabel. Tombol **Logout** ada di pojok kanan bawah.
 
 | Tab | Fungsi |
 |---|---|
@@ -311,6 +322,8 @@ erDiagram
         varchar nama_user
         varchar username UK
         enum role
+        char password_hash
+        char salt
     }
     BARANG_MASUK {
         int id_masuk PK
@@ -341,6 +354,7 @@ erDiagram
 - `ON DELETE RESTRICT`: kategori/supplier/barang yang masih dipakai **tidak bisa dihapus**.
 - Harga memakai `DECIMAL(12,2)` agar nilai uang tepat.
 - **Perbaikan Pertemuan 12:** tabel `user` + `id_user` pada transaksi (siapa yang mencatat), dan tabel `riwayat_harga` (perubahan harga dari waktu ke waktu).
+- **UAS:** kolom `password_hash` (64 karakter hex) dan `salt` (32 karakter hex) pada tabel `user`. Password asli tidak pernah disimpan.
 
 ---
 
@@ -348,33 +362,42 @@ erDiagram
 
 ```
 📦 InventarisToko
-├── 📄 run.bat / run.sh            ← jalankan aplikasi
+├── 📄 run.bat / run.sh            ← jalankan aplikasi tanpa IDE
+├── 📄 build.xml, manifest.mf      ┐ proyek NetBeans (Java with Ant)
+├── 📂 nbproject                   ┘
 ├── 📂 database
-│   └── db_inventaris_toko.sql     ← struktur 7 tabel + contoh data
+│   ├── db_inventaris_toko.sql     ← struktur 7 tabel + contoh data + akun login
+│   └── migrasi_uas_login.sql      ← menambah kolom password ke database lama
 ├── 📂 lib
 │   └── mysql-connector-j-9.1.0.jar
 ├── 📂 src/inventaris
-│   ├── Koneksi.java               ← koneksi JDBC ke MySQL
-│   ├── MenuUtama.java             ← jendela utama + pilih pengguna (main class)
-│   ├── Sesi.java                  ← pengguna yang sedang login
-│   ├── FormDasar.java             ← kerangka form CRUD
-│   ├── FormKategori.java          ┐
-│   ├── FormSupplier.java          │
-│   ├── FormBarang.java            ├ CRUD tiap tabel
-│   ├── FormUser.java              │
-│   ├── FormBarangMasuk.java       │
-│   ├── FormBarangKeluar.java      ┘
-│   ├── Stok.java                  ← transaksi & konsistensi stok
-│   ├── PanelLaporan.java          ← tab Cetak Laporan
-│   ├── Util.java
+│   ├── Main.java                  ← titik awal: cek koneksi → login → menu utama
+│   ├── 📂 koneksi
+│   │   └── Koneksi.java           ← koneksi JDBC ke MySQL
+│   ├── 📂 model                   ← entity: atribut private + getter/setter
+│   │   ├── Kategori, Supplier, Barang, User
+│   │   └── Transaksi (abstract) → BarangMasuk, BarangKeluar
+│   ├── 📂 dao                     ← semua query SQL (PreparedStatement)
+│   │   ├── CrudDAO.java           ← interface cari/simpan/ubah/hapus
+│   │   ├── KategoriDAO, SupplierDAO, BarangDAO, UserDAO (login)
+│   │   ├── BarangMasukDAO, BarangKeluarDAO
+│   │   └── Stok.java              ← transaksi commit/rollback & konsistensi stok
+│   ├── 📂 view                    ← tampilan Swing, tanpa SQL
+│   │   ├── FormLogin, MenuUtama
+│   │   ├── FormDasar.java         ← kerangka form CRUD + pencarian (generic)
+│   │   ├── FormKategori, FormSupplier, FormBarang, FormUser
+│   │   ├── FormBarangMasuk, FormBarangKeluar
+│   │   └── PanelLaporan.java      ← tab Cetak Laporan
+│   ├── 📂 util
+│   │   ├── Sesi.java              ← pengguna yang sedang login
+│   │   ├── Keamanan.java          ← hash password PBKDF2 + salt
+│   │   └── Pesan.java             ← dialog info / error / konfirmasi
 │   └── 📂 laporan
 │       ├── JenisLaporan.java      ← query SQL tiap laporan
 │       ├── Kolom.java             ← definisi kolom laporan
 │       └── LaporanGenerator.java  ← HTML + CSS + buka browser
 ├── 📂 laporan                     ← hasil laporan HTML
 └── 📂 dokumentasi
-    ├── Dokumentasi Pertemuan 13 - Database dan CRUD.docx / .pdf
-    ├── Dokumentasi Pertemuan 14-15 - Cetak Laporan.docx / .pdf
     ├── 📂 pdf                     ← hasil cetak 7 laporan
     └── 📂 screenshot
 ```
@@ -397,6 +420,21 @@ Diuji otomatis dengan menjalankan **kode form asli** (mengisi input, menekan Sim
 | user | Username ganda ditolak, pengguna yang punya transaksi / sedang login tidak bisa dihapus | ✅ 6/6 |
 | barang_masuk | Stok 10 → 15 → 18 (ubah) → 10 (hapus), petugas tercatat, tanggal salah ditolak | ✅ 4/4 |
 | barang_keluar | Stok 18 → 15, keluar 100 unit (melebihi stok) ditolak tanpa mengubah data | ✅ 3/3 |
+
+</details>
+
+<details open>
+<summary><b>Pengujian UAS: login, DAO, pencarian, transaksi (40/40 berhasil)</b></summary>
+
+| Bagian | Contoh skenario | Hasil |
+|---|---|---|
+| Login | admin/admin123 berhasil, password salah & username tidak ada ditolak, input `admin' OR '1'='1` ditolak | ✅ 5/5 |
+| Pencarian | cari kategori, supplier (alamat), barang (nama kategori), transaksi (tanggal `2026-12`), input berisi `'; DROP TABLE` aman | ✅ 6/6 |
+| Validasi model | nama kosong, telepon huruf, harga negatif, password < 6 karakter ditolak | ✅ 4/4 |
+| CRUD + FK | ubah/hapus kategori, kategori/user yang masih dipakai tidak bisa dihapus, username ganda ditolak | ✅ 7/7 |
+| Transaksi | stok +10 → +4 (ubah) → kembali (hapus), keluar melebihi stok di-*rollback* tanpa sisa data | ✅ 7/7 |
+| Password | user baru bisa login, ubah tanpa password tetap, ganti password, hash tidak berisi password asli | ✅ 4/4 |
+| Laporan | 7 laporan HTML berhasil dibuat | ✅ 7/7 |
 
 </details>
 
@@ -440,6 +478,7 @@ Diuji otomatis dengan menjalankan **kode form asli** (mengisi input, menekan Sim
 | `No suitable driver found` | Pastikan file `.jar` ada di folder `lib/` dan ikut di classpath |
 | `'javac' is not recognized` | JDK belum terpasang / belum masuk PATH |
 | `Table 'db_inventaris_toko.user' doesn't exist` | Database versi lama. Impor ulang `db_inventaris_toko.sql` |
+| `Unknown column 'password_hash'` | Database sebelum UAS. Impor ulang, atau jalankan `migrasi_uas_login.sql` |
 | Warna tabel tidak tercetak | Aktifkan **Grafik latar belakang** di dialog cetak |
 | Alamat file ikut tercetak | Matikan **Header dan footer** di dialog cetak |
 

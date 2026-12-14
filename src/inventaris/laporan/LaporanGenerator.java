@@ -1,6 +1,6 @@
 package inventaris.laporan;
 
-import inventaris.Koneksi;
+import inventaris.koneksi.Koneksi;
 import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;

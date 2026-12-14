@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Build script proyek NetBeans (Java with Ant). Bagian utamanya dibuat ulang otomatis
+     oleh NetBeans di nbproject/build-impl.xml saat proyek pertama kali dibuka. -->
+<project name="InventarisToko" default="default" basedir=".">
+    <description>Builds, tests, and runs the project InventarisToko.</description>
+    <import file="nbproject/build-impl.xml"/>
+</project>

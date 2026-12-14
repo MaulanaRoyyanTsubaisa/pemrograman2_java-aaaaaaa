@@ -1,7 +1,8 @@
-package inventaris;
+package inventaris.view;
 
 import inventaris.laporan.JenisLaporan;
 import inventaris.laporan.LaporanGenerator;
+import inventaris.util.Pesan;
 import java.awt.BorderLayout;
 import java.awt.Desktop;
 import java.awt.FlowLayout;
@@ -69,7 +70,7 @@ public class PanelLaporan extends JPanel {
             LaporanGenerator.bukaDiBrowser(file);
             log.append("Dibuat: " + file + "\n");
         } catch (Exception e) {
-            Util.error(this, e);
+            Pesan.error(this, e);
         }
     }
 
@@ -79,7 +80,7 @@ public class PanelLaporan extends JPanel {
             Files.createDirectories(folder);
             Desktop.getDesktop().open(folder.toFile());
         } catch (Exception e) {
-            Util.error(this, e);
+            Pesan.error(this, e);
         }
     }
 }

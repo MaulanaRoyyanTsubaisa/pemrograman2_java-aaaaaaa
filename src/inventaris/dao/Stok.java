@@ -1,5 +1,6 @@
-package inventaris;
+package inventaris.dao;
 
+import inventaris.koneksi.Koneksi;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -17,18 +18,18 @@ public final class Stok {
 
     @FunctionalInterface
     public interface Pekerjaan {
-        void jalankan(Connection c) throws Exception;
+        void jalankan(Connection c) throws SQLException;
     }
 
     /** Menjalankan beberapa perintah SQL sebagai satu transaksi. */
-    public static void transaksi(Pekerjaan pekerjaan) throws Exception {
+    public static void transaksi(Pekerjaan pekerjaan) throws SQLException {
         Connection c = Koneksi.getKoneksi();
         c.setAutoCommit(false);
         try {
             pekerjaan.jalankan(c);
-            c.commit();
-        } catch (Exception e) {
-            c.rollback();
+            c.commit();                 // semua langkah berhasil: simpan permanen
+        } catch (SQLException | RuntimeException e) {
+            c.rollback();               // ada yang gagal: batalkan semuanya
             throw e;
         } finally {
             c.setAutoCommit(true);
@@ -43,19 +44,20 @@ public final class Stok {
             ps.setInt(2, idBarang);
             ps.setInt(3, selisih);
             if (ps.executeUpdate() == 0) {
-                throw new SQLException("Stok barang tidak mencukupi untuk transaksi ini.");
+                throw new IllegalStateException("Stok barang tidak mencukupi untuk transaksi ini.");
             }
         }
     }
 
     /** Mengambil {id_barang, jumlah} lama dari sebuah transaksi (dikunci FOR UPDATE). */
-    public static int[] dataLama(Connection c, String tabel, String kolomId, int id) throws SQLException {
+    static int[] dataLama(Connection c, String tabel, String kolomId, int id) throws SQLException {
+        // nama tabel/kolom berasal dari konstanta di DAO, bukan dari input pengguna
         String sql = "SELECT id_barang, jumlah FROM " + tabel + " WHERE " + kolomId + " = ? FOR UPDATE";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
-                    throw new SQLException("Data transaksi tidak ditemukan.");
+                    throw new IllegalStateException("Data transaksi tidak ditemukan.");
                 }
                 return new int[]{rs.getInt(1), rs.getInt(2)};
             }
